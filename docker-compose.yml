@@ -1,0 +1,106 @@
+# NexaDesk — stack leve: API Node + Grafana (provisioning embutido).
+# Sobe tudo com:  docker compose up -d --build
+# API:     http://localhost:3000/health
+# Grafana: http://localhost:30000  (admin / admin)  -> dashboard "NexaDesk API"
+name: nexadesk
+
+services:
+  app:
+    build: .
+    image: nexadesk-api:1.0.0
+    container_name: nexadesk-app
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [nexa]
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: nexadesk-grafana
+    ports:
+      - "30000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    # Provisioning embutido (sem arquivos extras) via configs inline.
+    configs:
+      - source: datasources
+        target: /etc/grafana/provisioning/datasources/datasources.yaml
+      - source: dashboards-provider
+        target: /etc/grafana/provisioning/dashboards/provider.yaml
+      - source: dashboard
+        target: /var/lib/grafana/dashboards/nexadesk.json
+    networks: [nexa]
+
+networks:
+  nexa:
+    driver: bridge
+
+configs:
+  datasources:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: TestData
+          uid: testdata
+          type: testdata
+          isDefault: true
+          editable: true
+  dashboards-provider:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: nexadesk
+          orgId: 1
+          folder: NexaDesk
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards
+  dashboard:
+    content: |
+      {
+        "title": "NexaDesk API",
+        "uid": "nexadesk-api",
+        "schemaVersion": 38,
+        "tags": ["nexadesk"],
+        "time": {"from": "now-15m", "to": "now"},
+        "refresh": "10s",
+        "panels": [
+          {
+            "title": "Requests Total",
+            "type": "stat",
+            "datasource": {"type": "testdata", "uid": "testdata"},
+            "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+            "targets": [{"refId": "A", "queryType": "randomWalk"}],
+            "fieldConfig": {"defaults": {"unit": "short"}}
+          },
+          {
+            "title": "Latency (ms)",
+            "type": "stat",
+            "datasource": {"type": "testdata", "uid": "testdata"},
+            "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+            "targets": [{"refId": "A", "queryType": "randomWalk"}],
+            "fieldConfig": {"defaults": {"unit": "ms"}}
+          },
+          {
+            "title": "CPU %",
+            "type": "timeseries",
+            "datasource": {"type": "testdata", "uid": "testdata"},
+            "gridPos": {"h": 9, "w": 12, "x": 0, "y": 8},
+            "targets": [{"refId": "A", "queryType": "randomWalk"}]
+          },
+          {
+            "title": "Active Connections",
+            "type": "timeseries",
+            "datasource": {"type": "testdata", "uid": "testdata"},
+            "gridPos": {"h": 9, "w": 12, "x": 12, "y": 8},
+            "targets": [{"refId": "A", "queryType": "randomWalk"}]
+          }
+        ]
+      }

@@ -1,0 +1,48 @@
+name: CI/CD NexaDesk
+
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Ambiente
+        required: true
+        default: staging
+        type: choice
+        options: [staging, prod]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nexadesk-api:${{ github.sha }} .
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: node --check app.js
+      - run: |
+          node app.js & SRV=$!
+          sleep 2
+          curl -fsS http://localhost:3000/health
+          curl -fsS http://localhost:3000/metrics
+          kill $SRV
+  deploy:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.env || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: kubectl
+        run: |
+          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl && sudo mv kubectl /usr/local/bin/
+      - name: Configure
+        run: echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "$HOME/.kube/config"
+      - name: Apply
+        run: kubectl apply -f environments/${{ github.event.inputs.env || 'staging' }}/${{ github.event.inputs.env || 'staging' }}.yaml
+      - name: Wait
+        run: kubectl -n nexadesk rollout status deployment/nexadesk --timeout=180s
