@@ -1,0 +1,11 @@
+{
+  "name": "nexadesk-api",
+  "version": "1.0.0",
+  "description": "NexaDesk API - Node.js zero-dependency",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --check app.js"
+  },
+  "license": "MIT"
+}
