@@ -35,7 +35,6 @@ jobs:
   deploy:
     needs: [build, test]
     runs-on: ubuntu-latest
-    # Só roda se o secret KUBE_CONFIG estiver configurado.
     if: ${{ secrets.KUBE_CONFIG != '' }}
     environment: ${{ github.event.inputs.env || 'staging' }}
     steps:
