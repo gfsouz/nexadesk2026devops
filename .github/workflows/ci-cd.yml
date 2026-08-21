@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t nexadesk-api:${{ github.sha }} .
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -30,9 +31,12 @@ jobs:
           curl -fsS http://localhost:3000/health
           curl -fsS http://localhost:3000/metrics
           kill $SRV
+
   deploy:
     needs: [build, test]
     runs-on: ubuntu-latest
+    # Só roda se o secret KUBE_CONFIG estiver configurado.
+    if: ${{ secrets.KUBE_CONFIG != '' }}
     environment: ${{ github.event.inputs.env || 'staging' }}
     steps:
       - uses: actions/checkout@v4
