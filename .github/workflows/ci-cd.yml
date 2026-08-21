@@ -1,7 +1,8 @@
 name: CI/CD NexaDesk
 
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       env:
@@ -16,36 +17,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t nexadesk-api:${{ github.sha }} .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate syntax
+        run: node --check app.js
 
   test:
     runs-on: ubuntu-latest
+    needs: build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: "20" }
-      - run: node --check app.js
-      - run: |
-          node app.js & SRV=$!
-          sleep 2
+        with:
+          node-version: "20"
+      - name: Start API and test endpoints
+        run: |
+          node app.js &
+          SRV=$!
+          for i in $(seq 1 10); do
+            if curl -fsS http://localhost:3000/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
           curl -fsS http://localhost:3000/health
           curl -fsS http://localhost:3000/metrics
           kill $SRV
 
   deploy:
-    needs: [build, test]
     runs-on: ubuntu-latest
+    needs: [build, test]
     if: ${{ secrets.KUBE_CONFIG != '' }}
     environment: ${{ github.event.inputs.env || 'staging' }}
     steps:
       - uses: actions/checkout@v4
-      - name: kubectl
+      - name: Install kubectl
         run: |
           curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
           chmod +x kubectl && sudo mv kubectl /usr/local/bin/
-      - name: Configure
+      - name: Configure kubeconfig
         run: echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "$HOME/.kube/config"
-      - name: Apply
+      - name: Apply manifests
         run: kubectl apply -f environments/${{ github.event.inputs.env || 'staging' }}/${{ github.event.inputs.env || 'staging' }}.yaml
-      - name: Wait
+      - name: Wait rollout
         run: kubectl -n nexadesk rollout status deployment/nexadesk --timeout=180s
