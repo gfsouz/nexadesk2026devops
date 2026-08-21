@@ -1,41 +1,38 @@
-# NexaDesk DevOps — organizado e 100% funcional
+# NexaDesk DevOps
 
-Estrutura em pastas para a atividade, com API Node + Grafana e pipeline CI/CD.
+API Node.js + Grafana + pipeline CI/CD. Leve e 100% funcional.
 
 ## Estrutura
 ```
 NEXADESK-DEVOPS/
 ├── app.js                    # API /health + /metrics
 ├── Dockerfile                # imagem node:20-alpine
-├── docker-compose.yml        # API + Grafana (provisioning embutido)
+├── docker-compose.yml        # API + Grafana
 ├── README.md                 # este arquivo
 ├── RUNBOOK.md                # deploy + incidentes
-├── .github/workflows/ci-cd.yml   # pipeline GitHub Actions
+├── .github/workflows/ci-cd.yml   # pipeline
+├── docker-compose.staging.yml    # demo: 1 réplica
+├── docker-compose.prod.yml       # demo: 3 réplicas
 └── environments/
-    ├── staging/staging.yaml  # deploy K8s (1 réplica)
-    └── prod/prod.yaml        # deploy K8s (3 réplicas)
+    ├── staging/staging.yaml  # K8s (1 réplica)
+    └── prod/prod.yaml        # K8s (3 réplicas)
 ```
 
-## Opção A — Docker Compose (mais fácil, sem Minikube)
+## Como rodar (Docker)
 ```bash
+cd ~/nexadesk-devops
 docker compose up -d --build
 ```
-- API:      http://localhost:3000/health
-- Grafana:  http://localhost:30000  (admin / admin) → dashboard "NexaDesk API"
+- API:     http://localhost:3000/health
+- Grafana: http://localhost:30000  (admin / admin)
 
-O Grafana já vem com o datasource (TestData) e o dashboard provisionados
-automaticamente (sem Prometheus).
-
-## Opção B — Kubernetes (Minikube)
+## Provar STAGING e PROD
 ```bash
-minikube start --driver=qemu2
-eval "$(minikube -p minikube docker-env)"
-docker build -t nexadesk-api:1.0.0 .
-kubectl apply -f environments/staging/staging.yaml   # ou prod/prod.yaml
-kubectl -n nexadesk port-forward svc/nexadesk 3000:3000
+docker compose -f docker-compose.staging.yml up -d   # 1 container
+docker compose -p nexaprod -f docker-compose.prod.yml up -d  # 3 containers
+docker ps
 ```
 
-## Fluxo CI/CD
-O pipeline `.github/workflows/ci-cd.yml` faz build → test (health/metrics) →
-deploy. Staging automático em `main`; prod via dispatch manual. Rollback:
-`kubectl -n nexadesk rollout undo deployment/nexadesk`.
+## Pipeline CI/CD
+O `.github/workflows/ci-cd.yml` faz build → test automáticos no GitHub.
+Repo: https://github.com/gfsouz/nexadesk2026devops
