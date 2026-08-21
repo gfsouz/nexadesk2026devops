@@ -1,0 +1,8 @@
+# Prod: 3 réplicas da API NexaDesk (prova de escala)
+# Sobe: docker compose -p nexaprod -f docker-compose.prod.yml up -d
+services:
+  app:
+    image: nexadesk-api:1.0.0
+    build: .
+    deploy:
+      replicas: 3

@@ -1,0 +1,9 @@
+# Staging: 1 réplica da API NexaDesk
+# Sobe: docker compose -f docker-compose.staging.yml up -d
+services:
+  app:
+    image: nexadesk-api:1.0.0
+    build: .
+    ports: ["3000:3000"]
+    deploy:
+      replicas: 1
