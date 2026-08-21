@@ -12,9 +12,6 @@ on:
         type: choice
         options: [staging, prod]
 
-env:
-  TARGET_ENV: ${{ github.event.inputs.env || 'staging' }}
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,21 +42,3 @@ jobs:
           curl -fsS http://localhost:3000/health
           curl -fsS http://localhost:3000/metrics
           kill $SRV
-
-  deploy:
-    runs-on: ubuntu-latest
-    needs: [build, test]
-    continue-on-error: true
-    environment: ${{ github.event.inputs.env || 'staging' }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install kubectl
-        run: |
-          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-          chmod +x kubectl && sudo mv kubectl /usr/local/bin/
-      - name: Configure kubeconfig
-        run: echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "$HOME/.kube/config"
-      - name: Apply manifests
-        run: kubectl apply -f environments/${{ env.TARGET_ENV }}/${{ env.TARGET_ENV }}.yaml
-      - name: Wait rollout
-        run: kubectl -n nexadesk rollout status deployment/nexadesk --timeout=180s
